@@ -1,0 +1,10 @@
+{
+  "rulesDir": "./rules",
+  "rules": [
+    {
+      "id": "astra-primary",
+      "source": "astra-primary.md",
+      "targets": ["~/.codex/AGENTS.md"]
+    }
+  ]
+}

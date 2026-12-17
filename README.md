@@ -62,6 +62,24 @@ A rule file without markers is wrapped in default markers:
 <!-- sync-harnesses:team-conventions:end -->
 ```
 
+### Optional model-specific instructions for Codex
+
+The [Astra example](./examples/astra-primary.config.json) adds a [rule for GPT-6.3 Astra as the primary agent](./examples/rules/astra-primary.md) to Codex only. It lets the primary agent choose when to delegate and asks it to verify the result. Other models and subagents keep their usual workflow.
+
+The CLI writes the same text regardless of the active model. The agent evaluates the condition, so use this pattern for workflow preferences only. Keep mandatory controls in the harness.
+
+Try it in an isolated home directory. The first check should report drift and the last should pass.
+
+```sh
+(
+  export HOME="$(mktemp -d)"
+  config=examples/astra-primary.config.json
+  node bin/sync-harnesses.mjs --check --config "$config"
+  node bin/sync-harnesses.mjs --apply --config "$config"
+  node bin/sync-harnesses.mjs --check --config "$config"
+)
+```
+
 ## Configuration
 
 Config file resolution, highest priority first:
