@@ -1,0 +1,18 @@
+# Dependencies (none at runtime, kept for tooling)
+node_modules/
+
+# Logs and temp files
+*.log
+npm-debug.log*
+.npm/
+*.tgz
+
+# Coverage and editor/OS noise
+coverage/
+.nyc_output/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo

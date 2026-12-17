@@ -1,0 +1,62 @@
+{
+  "rulesDir": "./rules",
+  "rules": [
+    {
+      "id": "team-conventions",
+      "source": "team-conventions.md",
+      "targets": [
+        "~/.claude/CLAUDE.md",
+        "~/.codex/AGENTS.md",
+        "~/.config/opencode/AGENTS.md"
+      ]
+    },
+    {
+      "id": "mcp-usage",
+      "source": "mcp-usage.md",
+      "targets": [
+        "~/.cursor/rules/mcp-usage.mdc",
+        {
+          "path": "~/.gemini/GEMINI.md",
+          "optional": true
+        }
+      ]
+    }
+  ],
+  "mcp": {
+    "servers": {
+      "filesystem": {
+        "command": "npx",
+        "args": [
+          "-y",
+          "@modelcontextprotocol/server-filesystem",
+          "/path/to/your/project"
+        ]
+      },
+      "local-db": {
+        "command": "local-db-mcp",
+        "args": ["--read-only"],
+        "env": {
+          "DB_URL": "postgres://localhost:5432/app"
+        }
+      }
+    },
+    "targets": [
+      {
+        "type": "opencode",
+        "path": "~/.config/opencode/opencode.json"
+      },
+      {
+        "type": "codex",
+        "path": "~/.codex/config.toml"
+      },
+      {
+        "type": "claude-code",
+        "path": "~/.claude.json"
+      },
+      {
+        "type": "cursor",
+        "path": "~/.cursor/mcp.json"
+      }
+    ]
+  }
+}

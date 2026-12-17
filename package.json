@@ -1,0 +1,42 @@
+{
+  "name": "sync-harnesses",
+  "version": "0.1.0",
+  "description": "Idempotent, dependency-free sync of AI coding-agent rules and MCP server configs across Claude Code, Codex, Cursor, OpenCode, and more.",
+  "type": "module",
+  "bin": {
+    "sync-harnesses": "./bin/sync-harnesses.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "examples",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "ai-agents",
+    "mcp",
+    "claude-code",
+    "codex",
+    "cursor",
+    "opencode",
+    "config-sync",
+    "cli"
+  ],
+  "author": "sync-harnesses contributors",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TaWerKa111/sync-harnesses.git"
+  },
+  "homepage": "https://github.com/TaWerKa111/sync-harnesses#readme",
+  "bugs": {
+    "url": "https://github.com/TaWerKa111/sync-harnesses/issues"
+  }
+}

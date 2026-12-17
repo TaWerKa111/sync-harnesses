@@ -1,0 +1,232 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { unifiedDiff } from './diff.mjs';
+import { initConfig, loadConfig, resolveConfigPath } from './config.mjs';
+import { resolveUserPath, isDirectory, readIfExists, writeFileAtomic } from './util.mjs';
+import { buildTargets } from './targets.mjs';
+
+export const HELP_TEXT = `sync-harnesses — idempotently sync AI coding-agent rules and MCP server configs.
+
+Usage:
+  sync-harnesses [--check | --apply] [--config <path>] [--rules-dir <path>]
+  sync-harnesses --init [--config <path>]
+  sync-harnesses --help
+
+Modes:
+  --check            Dry-run: print status and a unified diff for every target
+                     that drifted; exit 1 when anything is out of sync.
+  --apply            Write changes idempotently (default when no mode is given).
+  --init             Create a starter config and example rule if missing.
+  -h, --help         Show this help.
+
+Options:
+  --config <path>    Config file. Defaults to $SYNC_HARNESSES_CONFIG, then
+                     ~/.config/sync-harnesses/config.json.
+  --rules-dir <path> Override rulesDir from the config file
+                     (also $SYNC_HARNESSES_RULES_DIR).
+
+Environment:
+  SYNC_HARNESSES_CONFIG      Default config file path.
+  SYNC_HARNESSES_RULES_DIR   Default rules directory override.
+
+Exit codes:
+  0  success, or already in sync
+  1  drift or target errors (--check); target errors (--apply)
+  2  usage, config, or rule-source errors
+`;
+
+function requireOptionValue(flag, value) {
+  if (value === undefined || value === '') throw new Error(`Missing value for ${flag}`);
+  if (value.startsWith('-')) {
+    throw new Error(`Invalid value for ${flag}: ${JSON.stringify(value)} (must not start with "-")`);
+  }
+  return value;
+}
+
+export function parseArgs(argv) {
+  let mode = null;
+  let config = null;
+  let rulesDir = null;
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') return { mode: 'help', config: null, rulesDir: null };
+    if (arg === '--check' || arg === '--apply' || arg === '--init') {
+      const next = arg.slice(2);
+      if (mode && mode !== next) throw new Error(`Conflicting flags: --${mode} and --${next}`);
+      mode = next;
+      continue;
+    }
+    if (arg === '--config' || arg.startsWith('--config=')) {
+      const value = arg.startsWith('--config=')
+        ? requireOptionValue('--config', arg.slice('--config='.length))
+        : requireOptionValue('--config', argv[++i]);
+      config = value;
+      continue;
+    }
+    if (arg === '--rules-dir' || arg.startsWith('--rules-dir=')) {
+      const value = arg.startsWith('--rules-dir=')
+        ? requireOptionValue('--rules-dir', arg.slice('--rules-dir='.length))
+        : requireOptionValue('--rules-dir', argv[++i]);
+      rulesDir = value;
+      continue;
+    }
+    throw new Error(`Unknown argument: ${arg}`);
+  }
+
+  return { mode: mode ?? 'apply', config, rulesDir };
+}
+
+function shouldSkipOptional(target) {
+  if (!target.optional) return false;
+  if (fs.existsSync(target.path)) return false;
+  return !isDirectory(path.dirname(target.path));
+}
+
+export async function run(argv, io = {}) {
+  const stdout = io.stdout ?? ((s) => process.stdout.write(s));
+  const stderr = io.stderr ?? ((s) => process.stderr.write(s));
+  const env = io.env ?? process.env;
+  const cwd = io.cwd ?? process.cwd();
+  const home = io.home ?? (env.HOME || os.homedir());
+
+  let args;
+  try {
+    args = parseArgs(argv);
+  } catch (err) {
+    stderr(`sync-harnesses: ${err.message}\n`);
+    return 2;
+  }
+
+  if (args.mode === 'help') {
+    stdout(HELP_TEXT);
+    return 0;
+  }
+
+  if (args.mode === 'init') {
+    if (args.rulesDir != null) {
+      stderr('sync-harnesses: --rules-dir cannot be used with --init\n');
+      return 2;
+    }
+    try {
+      const configPath = resolveConfigPath({ configArg: args.config, env, cwd, home });
+      const result = initConfig(configPath);
+      stdout(`Created config: ${result.configPath}\n`);
+      stdout(
+        result.createdRule
+          ? `Created example rule: ${result.rulePath}\n`
+          : `Example rule already exists: ${result.rulePath}\n`,
+      );
+      stdout('Next: edit the config, then run:\n');
+      stdout(`  sync-harnesses --config ${JSON.stringify(result.configPath)} --check\n`);
+      return 0;
+    } catch (err) {
+      stderr(`sync-harnesses: ${err.message}\n`);
+      return 2;
+    }
+  }
+
+  const mode = args.mode;
+  const configPath = resolveConfigPath({ configArg: args.config, env, cwd, home });
+
+  let targets;
+  try {
+    const config = loadConfig(configPath);
+    const rulesDirArg =
+      args.rulesDir ??
+      (typeof env.SYNC_HARNESSES_RULES_DIR === 'string' && env.SYNC_HARNESSES_RULES_DIR.trim() !== ''
+        ? env.SYNC_HARNESSES_RULES_DIR
+        : null);
+    const rulesDirOverride =
+      rulesDirArg != null ? resolveUserPath(rulesDirArg, { home, env, baseDir: cwd }) : null;
+    targets = buildTargets(config, { home, env, rulesDirOverride }).filter((t) => !shouldSkipOptional(t));
+  } catch (err) {
+    stderr(`sync-harnesses: ${err.message}\n`);
+    return 2;
+  }
+
+  let outOfSync = 0;
+  let updated = 0;
+  let unchanged = 0;
+  let errors = 0;
+  const applyLog = [];
+
+  for (const target of targets) {
+    let current;
+    try {
+      current = readIfExists(target.path);
+    } catch (err) {
+      errors++;
+      if (mode === 'check') {
+        stderr(`ERROR   ${target.label}: ${err.message}\n`);
+      } else {
+        applyLog.push(`ERROR   ${target.label}: ${err.message}`);
+      }
+      continue;
+    }
+
+    let next;
+    try {
+      next = target.sync(current);
+    } catch (err) {
+      errors++;
+      if (mode === 'check') {
+        stderr(`ERROR   ${target.label}: ${err.message}\n`);
+      } else {
+        applyLog.push(`ERROR   ${target.label}: ${err.message}`);
+      }
+      continue;
+    }
+
+    const before = current ?? '';
+    const changed = next.changed && before !== next.content;
+
+    if (mode === 'check') {
+      if (changed) {
+        outOfSync++;
+        stdout(`CHANGED ${target.label}\n`);
+        const oldLabel = current == null ? '/dev/null' : `${target.path} (current)`;
+        const newLabel = `${target.path} (expected)`;
+        stdout(unifiedDiff(before, next.content, oldLabel, newLabel));
+      } else {
+        stdout(`OK      ${target.label}\n`);
+      }
+    } else if (changed) {
+      try {
+        fs.mkdirSync(path.dirname(target.path), { recursive: true });
+        const isMcp = target.kind.startsWith('mcp-');
+        writeFileAtomic(target.path, next.content, isMcp ? { newFileMode: 0o600 } : {});
+        updated++;
+        applyLog.push(`UPDATED ${target.label}`);
+      } catch (err) {
+        errors++;
+        applyLog.push(`ERROR   ${target.label}: ${err.message}`);
+      }
+    } else {
+      unchanged++;
+      applyLog.push(`UNCHANGED ${target.label}`);
+    }
+  }
+
+  if (mode === 'check') {
+    stdout('\n');
+    if (errors > 0) {
+      stdout(
+        `SUMMARY: ${errors} error(s), ${outOfSync} target(s) out of sync, ` +
+          `${targets.length - outOfSync - errors} in sync\n`,
+      );
+      return 1;
+    }
+    stdout(`SUMMARY: ${outOfSync} out of sync, ${targets.length - outOfSync} in sync\n`);
+    return outOfSync > 0 ? 1 : 0;
+  }
+
+  for (const line of applyLog) stdout(`${line}\n`);
+  stdout('\n');
+  stdout(
+    `SUMMARY: ${updated} updated, ${unchanged} unchanged` +
+      `${errors ? `, ${errors} error(s)` : ''}\n`,
+  );
+  return errors > 0 ? 1 : 0;
+}
