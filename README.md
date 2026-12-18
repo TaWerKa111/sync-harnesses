@@ -1,5 +1,9 @@
 # sync-harnesses
 
+[![Discussions](https://img.shields.io/badge/GitHub-Discussions-9cff48?style=flat-square&logo=github&logoColor=black)](https://github.com/dadg-tech/sync-harnesses/discussions) [![Support via Tribute](https://img.shields.io/badge/Support-Tribute-22b8ff?style=flat-square&logo=telegram&logoColor=white)](https://web.tribute.tg/d/WNc)
+
+> **Free, zero-dependency & open-source — install it and never hand-copy AI configs again!** Ideas for new harnesses or bugs? Jump into [Discussions](https://github.com/dadg-tech/sync-harnesses/discussions).
+
 Idempotent, zero-dependency sync of AI coding-agent rules and MCP server configurations across Claude Code, Codex, Cursor, OpenCode, and similar tools.
 
 One config and a folder of Markdown rules are the source of truth. `sync-harnesses` writes managed blocks into each harness's files, shows a unified diff for drift in dry-run mode, and leaves everything outside those blocks untouched.
@@ -221,3 +225,11 @@ Tests use Node's built-in test runner and temporary directories under `os.tmpdir
 ## License
 
 [MIT](./LICENSE)
+
+---
+
+## Support
+
+**sync-harnesses** is free and open-source — use it freely across all your coding agents.
+
+If it keeps your setup sane and saves time, you can buy me a coffee via **[Tribute](https://web.tribute.tg/d/WNc)** ([open in Telegram](https://t.me/tribute/app?startapp=dWNc)) ☕
