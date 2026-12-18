@@ -228,6 +228,17 @@ Tests use Node's built-in test runner and temporary directories under `os.tmpdir
 
 ---
 
+## More from DADG Labs
+
+- [LocalLLMBar](https://github.com/dadg-tech/LocalLLMBar) — Monitor and unload local LLMs on Apple Silicon
+- [MicPin (SteadyMic)](https://github.com/TaWerKa111/MicPin) — Keep your preferred mic selected when AirPods connect
+- [handy-ru-mlx](https://github.com/dadg-tech/handy-ru-mlx) — Local Russian dictation on Apple Silicon
+- [local-kb](https://github.com/dadg-tech/local-kb) — Local knowledge base for coding agents
+- [Check-in MCP](https://github.com/dadg-tech/checkin-mcp) — Read-only MCP access to your Check-in garage
+- [Корзина](https://github.com/dadg-tech/vkusvill-codex-marketplace) — Grocery lists and shopping comparisons in Codex
+
+[All DADG Labs projects](https://dadg-tech.github.io)
+
 ## Support
 
 **sync-harnesses** is free and open-source — use it freely across all your coding agents.
